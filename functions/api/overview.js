@@ -1,5 +1,12 @@
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+// Permanently excluded internal test orders
+const EXCLUDED_ORDER_IDS = new Set([
+  'eroxde_1798131264993_1t68a6i',
+  'eroxde_1798135342950_1k5y1mp',
+  'eroxde_1798144765570_xo52t4',
+]);
+
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -266,6 +273,7 @@ async function listCashfreeReconRows(from, to, env) {
       const id = row?.order_details?.order_id || row?.order_id;
       if (!id) continue;
       const key = String(id);
+      if (EXCLUDED_ORDER_IDS.has(key)) continue;
       const prev = byId.get(key) || { orderId: key, amount: 0, isPaid: false, status: 'UNKNOWN', createdAt: null };
       const amt = Number(
         row?.order_details?.order_amount ??

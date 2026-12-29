@@ -1,5 +1,12 @@
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+// Permanently excluded internal test orders
+const EXCLUDED_ORDER_IDS = new Set([
+  'eroxde_1798131264993_1t68a6i',
+  'eroxde_1798135342950_1k5y1mp',
+  'eroxde_1798144765570_xo52t4',
+]);
+
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -111,7 +118,7 @@ async function listOrderIds(from, to, env) {
     const rows = Array.isArray(data.data) ? data.data : [];
     for (const row of rows) {
       const id = row?.order_details?.order_id || row?.order_id;
-      if (id) ids.add(String(id));
+      if (id && !EXCLUDED_ORDER_IDS.has(String(id))) ids.add(String(id));
     }
     cursor = data.cursor || null;
     if (!cursor || rows.length === 0) break;
