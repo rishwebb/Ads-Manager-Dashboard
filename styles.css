@@ -150,6 +150,7 @@ html, body {
   font-weight: 500;
   font-family: inherit;
   cursor: pointer;
+  touch-action: manipulation;
   transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
 }
 
@@ -197,6 +198,9 @@ html, body {
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  touch-action: manipulation;
   transition: background 0.15s ease, color 0.15s ease;
 }
 
@@ -552,6 +556,8 @@ html, body {
 
 .table-wrap {
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
 }
 
 table {
@@ -700,22 +706,198 @@ tbody tr:last-child td {
 }
 
 @media (max-width: 820px) {
+  .topbar {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      'left right'
+      'center center';
+    gap: 10px 8px;
+    padding: 10px 14px;
+  }
+  .topbar-left {
+    grid-area: left;
+    min-width: 0;
+  }
+  .brand-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .topbar-right {
+    grid-area: right;
+    gap: 6px;
+  }
+  .topbar-right .btn {
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+  .topbar-center {
+    grid-area: center;
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    justify-content: flex-start;
+  }
+  .topbar-center::-webkit-scrollbar {
+    display: none;
+  }
+  .topbar-center .pill {
+    flex: 1 0 auto;
+    text-align: center;
+    padding: 7px 12px;
+  }
+
+  .custom-range-bar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    padding: 12px 14px;
+  }
+  .date-label {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+  }
+  .date-label input[type='date'] {
+    width: 100%;
+    font-size: 16px;
+    padding: 8px 10px;
+  }
+  #apply-custom-btn {
+    grid-column: 1 / -1;
+    padding: 10px 14px;
+    font-size: 14px;
+  }
+  .tz-note {
+    grid-column: 1 / -1;
+    margin-left: 0;
+    text-align: center;
+  }
+
   .charts-grid {
     grid-template-columns: 1fr;
   }
-  .topbar {
-    padding: 12px 16px;
-  }
   .container {
-    padding: 16px 14px 40px;
+    padding: 14px 12px calc(36px + env(safe-area-inset-bottom));
+    gap: 14px;
+  }
+  .panel {
+    padding: 15px 14px;
+  }
+  .table-panel {
+    padding: 15px 14px;
+  }
+  .reality-banner {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 11px 14px;
+    font-size: 12.5px;
+  }
+  .chart-box {
+    min-height: 180px;
+  }
+  .chart-box svg {
+    height: auto;
+    min-height: 170px;
+    max-height: 220px;
+  }
+
+  /* Sticky first column for smooth mobile table scrolling */
+  thead th:first-child,
+  tbody td:first-child {
+    position: sticky;
+    left: 0;
+    background: var(--surface);
+    z-index: 2;
+    box-shadow: 1px 0 0 var(--border);
+  }
+  .clickable-row:hover td:first-child {
+    background: var(--surface-2);
+  }
+  thead th,
+  tbody td {
+    padding: 9px 8px;
+  }
+
+  /* Bottom-sheet modal on mobile */
+  .modal {
+    padding: 0;
+    align-items: end;
+  }
+  .modal-content {
+    max-width: 100%;
+    max-height: 90vh;
+    border-radius: 18px 18px 0 0;
+    padding: 18px 14px calc(24px + env(safe-area-inset-bottom));
+    border-bottom: none;
+  }
+  .modal-header {
+    position: sticky;
+    top: -18px;
+    background: var(--surface);
+    padding: 6px 0 12px;
+    z-index: 5;
+    border-bottom: 1px solid var(--border);
   }
 }
 
 @media (max-width: 560px) {
+  .login-view {
+    padding: 16px;
+  }
+  .login-card {
+    padding: 24px 20px;
+  }
+  .password-input {
+    font-size: 16px;
+    padding: 12px 14px;
+  }
+  .live-pill {
+    display: none;
+  }
   .kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .kpi-card {
+    padding: 13px 14px;
+    border-radius: 12px;
+  }
+  .kpi-label {
+    font-size: 10px;
+    margin-bottom: 6px;
   }
   .kpi-value {
-    font-size: 21px;
+    font-size: clamp(19px, 5.2vw, 24px);
+    overflow-wrap: anywhere;
+  }
+  .kpi-sub {
+    font-size: 11px;
+    line-height: 1.35;
+  }
+  .panel-header {
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .filter-pills {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .filter-pills .pill {
+    flex: 1 1 0;
+    text-align: center;
+  }
+}
+
+@media (max-width: 360px) {
+  .topbar-right .btn {
+    padding: 5px 8px;
+    font-size: 11px;
+  }
+  .kpi-card {
+    padding: 11px 12px;
   }
 }
