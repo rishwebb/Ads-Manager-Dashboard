@@ -214,6 +214,13 @@
     const k = data.kpis || {};
     $('kpi-revenue').textContent = fmtMoney(k.realRevenue);
     $('kpi-spend').textContent = fmtMoney(k.adSpend);
+    const spendSub = $('kpi-spend-sub');
+    if (spendSub) {
+      spendSub.textContent =
+        k.adSpendRaw !== undefined && k.adSpendRaw !== null
+          ? `Incl. 18% GST · ${fmtMoney(k.adSpendRaw)} base`
+          : 'Incl. 18% GST';
+    }
 
     const profitEl = $('kpi-profit');
     profitEl.textContent = fmtMoney(k.netProfit, true);

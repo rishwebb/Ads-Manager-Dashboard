@@ -7,6 +7,9 @@ const EXCLUDED_ORDER_IDS = new Set([
   'eroxde_1798144765570_xo52t4',
 ]);
 
+// India GST applied on top of Meta Ads pre-GST spend
+const AD_SPEND_GST_MULTIPLIER = 1.18;
+
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -181,8 +184,9 @@ async function fetchMetaBundle(from, to, env) {
   const campaigns = (campaignsRes.data || []).map((c) => {
     const ins = insightMap.get(c.id) || {};
     const { purchases, revenue } = parseMetaPurchases(ins.actions, ins.action_values);
-    const spend = Number(ins.spend) || 0;
-    totalSpend += spend;
+    const spendRaw = Number(ins.spend) || 0;
+    const spend = spendRaw * AD_SPEND_GST_MULTIPLIER;
+    totalSpend += spendRaw;
     totalMetaPurchases += purchases;
     totalMetaRevenue += revenue;
 
@@ -193,7 +197,8 @@ async function fetchMetaBundle(from, to, env) {
       objective: c.objective || '',
       dailyBudget: normalizeBudget(c.daily_budget),
       lifetimeBudget: normalizeBudget(c.lifetime_budget),
-      spend,
+      spend: Number(spend.toFixed(2)),
+      spendRaw: Number(spendRaw.toFixed(2)),
       impressions: Number(ins.impressions) || 0,
       reach: Number(ins.reach) || 0,
       clicks: Number(ins.clicks) || 0,
@@ -433,7 +438,8 @@ export async function onRequestGet({ request, env }) {
 
   const realRevenue = paidOrders.reduce((sum, o) => sum + o.amount, 0);
   const abandonedValue = abandonedOrders.reduce((sum, o) => sum + o.amount, 0);
-  const adSpend = meta ? meta.totalSpend : 0;
+  const adSpendRaw = meta ? meta.totalSpend : 0;
+  const adSpend = adSpendRaw * AD_SPEND_GST_MULTIPLIER;
   const netProfit = realRevenue - adSpend;
   const trueRoas = adSpend > 0 ? realRevenue / adSpend : null;
   const aov = paidOrders.length > 0 ? realRevenue / paidOrders.length : 0;
@@ -452,7 +458,7 @@ export async function onRequestGet({ request, env }) {
   let runningProfit = 0;
   const daily = dates.map((date) => {
     const rev = revenueByDate.get(date) || 0;
-    const spend = meta?.dailyMap?.get(date)?.spend || 0;
+    const spend = (meta?.dailyMap?.get(date)?.spend || 0) * AD_SPEND_GST_MULTIPLIER;
     const profit = rev - spend;
     runningProfit += profit;
     return {
@@ -501,6 +507,8 @@ export async function onRequestGet({ request, env }) {
     kpis: {
       realRevenue: Number(realRevenue.toFixed(2)),
       adSpend: Number(adSpend.toFixed(2)),
+      adSpendRaw: Number(adSpendRaw.toFixed(2)),
+      gstMultiplier: AD_SPEND_GST_MULTIPLIER,
       netProfit: Number(netProfit.toFixed(2)),
       trueRoas: trueRoas !== null ? Number(trueRoas.toFixed(2)) : null,
       paidOrders: paidOrders.length,
