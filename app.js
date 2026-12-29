@@ -8,6 +8,7 @@
     orderFilter: 'all',
     data: null,
     loading: false,
+    realityDismissed: false,
     refreshTimer: null,
   };
 
@@ -237,7 +238,7 @@
 
     // Reality Check Banner
     const rc = $('reality-check');
-    if (data.configured?.meta && data.configured?.cashfree) {
+    if (data.configured?.meta && data.configured?.cashfree && !state.realityDismissed) {
       const diff = k.missedByMeta || 0;
       const diffNote =
         diff > 0
@@ -638,6 +639,10 @@
 
   $('drilldown-close').addEventListener('click', closeDrilldown);
   $('drilldown-backdrop').addEventListener('click', closeDrilldown);
+  $('reality-close').addEventListener('click', () => {
+    state.realityDismissed = true;
+    $('reality-check').classList.add('hidden');
+  });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') closeDrilldown();
   });
