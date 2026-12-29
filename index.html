@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Ads Manager Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Login Gate -->
+  <main id="login-view" class="login-view hidden" aria-label="Sign in">
+    <div class="login-card">
+      <div class="brand-row">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span class="brand-eyebrow" id="login-title">Ads Manager Dashboard</span>
+      </div>
+      <h1 class="login-heading">Private Analytics</h1>
+      <p class="login-sub">Enter your dashboard password to unlock live Meta Ads &amp; payment data.</p>
+      <form id="login-form" autocomplete="off">
+        <label class="sr-only" for="password-input">Dashboard password</label>
+        <input
+          id="password-input"
+          class="password-input"
+          type="password"
+          placeholder="Dashboard password"
+          required
+        />
+        <button id="login-btn" class="btn btn-primary btn-block" type="submit">Unlock Dashboard</button>
+      </form>
+      <p id="login-error" class="login-error hidden" role="alert"></p>
+      <p id="login-unconfigured" class="login-warn hidden" role="status"></p>
+    </div>
+  </main>
+
+  <!-- Dashboard App -->
+  <div id="app-view" class="app-view hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span class="brand-name" id="brand-title">Ads Manager Dashboard</span>
+        <span class="live-pill" id="live-status" title="Last updated">
+          <span class="live-dot" aria-hidden="true"></span>
+          <span id="live-text">Ready</span>
+        </span>
+      </div>
+
+      <div class="topbar-center" role="group" aria-label="Date range">
+        <button class="pill active" data-range="today" type="button">Today</button>
+        <button class="pill" data-range="yesterday" type="button">Yesterday</button>
+        <button class="pill" data-range="7d" type="button">7D</button>
+        <button class="pill" data-range="30d" type="button">30D</button>
+        <button class="pill" data-range="custom" type="button">Custom</button>
+      </div>
+
+      <div class="topbar-right">
+        <button id="refresh-btn" class="btn btn-ghost" type="button" title="Refresh data">Refresh</button>
+        <button id="theme-btn" class="btn btn-ghost" type="button" title="Toggle theme">Light</button>
+        <button id="logout-btn" class="btn btn-ghost" type="button">Logout</button>
+      </div>
+    </header>
+
+    <div id="custom-range-bar" class="custom-range-bar hidden">
+      <label class="date-label">
+        From
+        <input id="date-from" type="date" />
+      </label>
+      <label class="date-label">
+        To
+        <input id="date-to" type="date" />
+      </label>
+      <button id="apply-custom-btn" class="btn btn-primary btn-sm" type="button">Apply</button>
+      <span class="tz-note">IST (+05:30)</span>
+    </div>
+
+    <main class="container">
+      <div id="alerts-box" class="alerts-box hidden" role="status"></div>
+
+      <!-- Meta vs Payment Gateway Reality Check -->
+      <section id="reality-check" class="reality-banner hidden" aria-label="Attribution reality check">
+        <span class="reality-tag">Reality Check</span>
+        <span id="reality-text" class="reality-text"></span>
+      </section>
+
+      <!-- Hero KPI Cards -->
+      <section class="kpi-grid" aria-label="Key metrics">
+        <article class="kpi-card">
+          <div class="kpi-label">Real Revenue</div>
+          <div class="kpi-value" id="kpi-revenue">—</div>
+          <div class="kpi-sub">Paid orders (source of truth)</div>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-label">Ad Spend</div>
+          <div class="kpi-value" id="kpi-spend">—</div>
+          <div class="kpi-sub">Meta Ads total spend</div>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-label">Net Profit</div>
+          <div class="kpi-value" id="kpi-profit">—</div>
+          <div class="kpi-sub" id="kpi-profit-sub">Real Revenue − Ad Spend</div>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-label">True ROAS</div>
+          <div class="kpi-value" id="kpi-roas">—</div>
+          <div class="kpi-sub">Real Revenue / Ad Spend</div>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-label">Paid Orders</div>
+          <div class="kpi-value" id="kpi-orders">—</div>
+          <div class="kpi-sub" id="kpi-aov">Avg order value: —</div>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-label">Abandoned Carts</div>
+          <div class="kpi-value" id="kpi-abandoned">—</div>
+          <div class="kpi-sub" id="kpi-abandoned-val">Potential value: —</div>
+        </article>
+      </section>
+
+      <!-- Charts Grid -->
+      <section class="charts-grid" aria-label="Charts">
+        <article class="panel panel-wide">
+          <div class="panel-header">
+            <h2>Daily Revenue vs. Ad Spend</h2>
+            <div class="legend">
+              <span class="legend-item"><i class="swatch swatch-rev"></i>Revenue</span>
+              <span class="legend-item"><i class="swatch swatch-spend"></i>Ad Spend</span>
+            </div>
+          </div>
+          <div id="chart-rev-spend" class="chart-box"></div>
+        </article>
+
+        <article class="panel panel-wide">
+          <div class="panel-header">
+            <h2>Cumulative Profit Curve</h2>
+            <span class="panel-meta" id="profit-curve-meta"></span>
+          </div>
+          <div id="chart-profit" class="chart-box"></div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-header">
+            <h2>Product Breakdown</h2>
+            <span class="panel-meta">Paid orders</span>
+          </div>
+          <div id="chart-products" class="bars-box"></div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-header">
+            <h2>Device &amp; Source Split</h2>
+            <span class="panel-meta">Derived from tags</span>
+          </div>
+          <div id="chart-devices-sources" class="split-box"></div>
+        </article>
+      </section>
+
+      <!-- Campaigns Table -->
+      <section class="panel table-panel" aria-label="Campaigns">
+        <div class="panel-header">
+          <div>
+            <h2>Campaigns</h2>
+            <p class="panel-desc">Auto-discovered from Meta Ads. Click any campaign to inspect Ad Sets &amp; Ads.</p>
+          </div>
+          <span class="panel-meta" id="campaigns-count">0 campaigns</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Campaign</th>
+                <th>Status</th>
+                <th class="num">Budget / Day</th>
+                <th class="num">Spend</th>
+                <th class="num">Impr.</th>
+                <th class="num">Reach</th>
+                <th class="num">Link Clicks</th>
+                <th class="num">CTR</th>
+                <th class="num">CPC</th>
+                <th class="num">Meta Purch.</th>
+                <th class="num">Meta CPP</th>
+              </tr>
+            </thead>
+            <tbody id="campaigns-tbody">
+              <tr><td colspan="11" class="empty-cell">No data loaded yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Orders Table -->
+      <section class="panel table-panel" aria-label="Orders">
+        <div class="panel-header">
+          <div>
+            <h2>Live Orders</h2>
+            <p class="panel-desc">Direct from payment gateway (privacy-safe: no buyer IPs, emails, or raw click IDs).</p>
+          </div>
+          <div class="filter-pills" role="group" aria-label="Order filter">
+            <button class="pill pill-sm active" data-order-filter="all" type="button">All</button>
+            <button class="pill pill-sm" data-order-filter="paid" type="button">Paid</button>
+            <button class="pill pill-sm" data-order-filter="abandoned" type="button">Abandoned</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Time (IST)</th>
+                <th>Order ID</th>
+                <th>Product(s)</th>
+                <th class="num">Amount</th>
+                <th>Status</th>
+                <th>Device</th>
+                <th>Source</th>
+              </tr>
+            </thead>
+            <tbody id="orders-tbody">
+              <tr><td colspan="7" class="empty-cell">No orders loaded yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Campaign Drilldown Modal -->
+  <div id="drilldown-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="drilldown-title">
+    <div class="modal-backdrop" id="drilldown-backdrop"></div>
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <span class="kpi-label">Campaign Breakdown</span>
+          <h3 id="drilldown-title">Campaign</h3>
+        </div>
+        <button id="drilldown-close" class="btn btn-ghost" type="button">Close</button>
+      </div>
+      <div id="drilldown-body" class="modal-body">Loading...</div>
+    </div>
+  </div>
+
+  <script src="app.js" defer></script>
+</body>
+</html>

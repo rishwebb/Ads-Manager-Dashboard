@@ -1,0 +1,27 @@
+# Local / private notes & environment files (NEVER commit to a public repo)
+HANDOFF.md
+.env
+.env.*
+.dev.vars
+.dev.vars.*
+*.local
+
+# Keys, certificates, credentials
+*.key
+*.pem
+*.p12
+*.pfx
+secrets.*
+credentials.*
+
+# Exports & logs
+*.csv
+*.log
+
+# Tooling & OS
+node_modules/
+.wrangler/
+.cache/
+dist/
+.DS_Store
+Thumbs.db
