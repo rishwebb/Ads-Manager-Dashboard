@@ -91,9 +91,9 @@ async function listOrderIds(from, to, env) {
   const ids = new Set();
   let cursor = null;
 
-  for (let page = 0; page < 10; page++) {
+  for (let page = 0; page < 5; page++) {
     const body = {
-      pagination: { limit: 50, ...(cursor ? { cursor } : {}) },
+      pagination: { limit: 100, ...(cursor ? { cursor } : {}) },
       filters: {
         start_date: `${from}T00:00:00+05:30`,
         end_date: `${to}T23:59:59+05:30`,
@@ -120,31 +120,12 @@ async function listOrderIds(from, to, env) {
 }
 
 async function fetchOrderDetail(orderId, env) {
-  const cacheKeyUrl = `https://internal-cache.invalid/cf-order/${encodeURIComponent(orderId)}`;
-  const cache = typeof caches !== 'undefined' ? caches.default : null;
-  if (cache) {
-    const cached = await cache.match(cacheKeyUrl);
-    if (cached) return cached.json();
-  }
-
   const base = getCashfreeBase(env);
   const res = await fetch(`${base}/pg/orders/${encodeURIComponent(orderId)}`, {
     headers: cashfreeHeaders(env),
   });
   if (!res.ok) return null;
-  const order = await res.json().catch(() => null);
-  if (!order) return null;
-
-  if (cache && (order.order_status === 'PAID' || order.order_status === 'EXPIRED')) {
-    const resp = new Response(JSON.stringify(order), {
-      headers: {
-        'Content-Type': 'application/json',
-        'Cache-Control': 'public, max-age=86400',
-      },
-    });
-    await cache.put(cacheKeyUrl, resp);
-  }
-  return order;
+  return res.json().catch(() => null);
 }
 
 function sanitizeOrder(order, productMap) {
@@ -179,10 +160,11 @@ function sanitizeOrder(order, productMap) {
   };
 }
 
-async function fetchOrdersBatched(ids, env, batchSize = 8) {
+async function fetchOrdersBatched(ids, env, batchSize = 6) {
+  const capped = ids.slice(0, 35);
   const out = [];
-  for (let i = 0; i < ids.length; i += batchSize) {
-    const chunk = ids.slice(i, i + batchSize);
+  for (let i = 0; i < capped.length; i += batchSize) {
+    const chunk = capped.slice(i, i + batchSize);
     const results = await Promise.all(chunk.map((id) => fetchOrderDetail(id, env)));
     for (const o of results) {
       if (o) out.push(o);

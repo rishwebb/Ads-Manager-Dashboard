@@ -238,15 +238,15 @@ function cashfreeHeaders(env) {
   };
 }
 
-async function listCashfreeOrderIds(from, to, env) {
+async function listCashfreeReconRows(from, to, env) {
   const base = getCashfreeBase(env);
   const headers = cashfreeHeaders(env);
-  const ids = new Set();
+  const byId = new Map();
   let cursor = null;
 
-  for (let page = 0; page < 10; page++) {
+  for (let page = 0; page < 5; page++) {
     const body = {
-      pagination: { limit: 50, ...(cursor ? { cursor } : {}) },
+      pagination: { limit: 100, ...(cursor ? { cursor } : {}) },
       filters: {
         start_date: `${from}T00:00:00+05:30`,
         end_date: `${to}T23:59:59+05:30`,
@@ -264,82 +264,132 @@ async function listCashfreeOrderIds(from, to, env) {
     const rows = Array.isArray(data.data) ? data.data : [];
     for (const row of rows) {
       const id = row?.order_details?.order_id || row?.order_id;
-      if (id) ids.add(String(id));
+      if (!id) continue;
+      const key = String(id);
+      const prev = byId.get(key) || { orderId: key, amount: 0, isPaid: false, status: 'UNKNOWN', createdAt: null };
+      const amt = Number(
+        row?.order_details?.order_amount ??
+          row?.payment_details?.payment_amount ??
+          row?.event_amount ??
+          0
+      );
+      if (amt > 0) prev.amount = amt;
+
+      const eventType = String(row?.event_type || '').toUpperCase();
+      const eventStatus = String(row?.event_status || '').toUpperCase();
+      const payStatus = String(row?.payment_details?.payment_status || '').toUpperCase();
+      const ordStatus = String(row?.order_details?.order_status || '').toUpperCase();
+
+      if (
+        ordStatus === 'PAID' ||
+        payStatus === 'SUCCESS' ||
+        (eventType === 'PAYMENT' && eventStatus === 'SUCCESS')
+      ) {
+        prev.isPaid = true;
+        prev.status = 'PAID';
+      } else if (!prev.isPaid && (ordStatus === 'EXPIRED' || eventStatus === 'EXPIRED')) {
+        prev.status = 'EXPIRED';
+      }
+
+      const ts =
+        row?.order_details?.created_at ||
+        row?.payment_details?.payment_time ||
+        row?.event_time ||
+        null;
+      if (ts && (!prev.createdAt || new Date(ts) < new Date(prev.createdAt))) {
+        prev.createdAt = ts;
+      }
+      byId.set(key, prev);
     }
     cursor = data.cursor || null;
     if (!cursor || rows.length === 0) break;
   }
-  return [...ids];
+  return [...byId.values()];
 }
 
 async function fetchCashfreeOrder(orderId, env) {
-  const cacheKeyUrl = `https://internal-cache.invalid/cf-order/${encodeURIComponent(orderId)}`;
-  const cache = typeof caches !== 'undefined' ? caches.default : null;
-  if (cache) {
-    const cached = await cache.match(cacheKeyUrl);
-    if (cached) return cached.json();
-  }
-
   const base = getCashfreeBase(env);
   const res = await fetch(`${base}/pg/orders/${encodeURIComponent(orderId)}`, {
     headers: cashfreeHeaders(env),
   });
   if (!res.ok) return null;
-  const order = await res.json().catch(() => null);
-  if (!order) return null;
-
-  if (cache && (order.order_status === 'PAID' || order.order_status === 'EXPIRED')) {
-    await cache.put(
-      cacheKeyUrl,
-      new Response(JSON.stringify(order), {
-        headers: {
-          'Content-Type': 'application/json',
-          'Cache-Control': 'public, max-age=86400',
-        },
-      })
-    );
-  }
-  return order;
+  return res.json().catch(() => null);
 }
 
 async function fetchCashfreeBundle(from, to, env) {
   const productMap = parseProductMap(env);
-  const ids = await listCashfreeOrderIds(from, to, env);
-  const rawOrders = [];
-  for (let i = 0; i < ids.length; i += 8) {
-    const chunk = ids.slice(i, i + 8);
+  const reconRows = await listCashfreeReconRows(from, to, env);
+
+  // Stay strictly below Cloudflare Workers' 50-subrequest free-tier limit:
+  // Meta uses 3 + recon uses up to 5 + detail fetches capped at 30 = <= 38 subrequests.
+  const MAX_DETAIL_FETCHES = 30;
+  const sortedForEnrichment = [...reconRows].sort((a, b) => {
+    if (a.isPaid !== b.isPaid) return a.isPaid ? -1 : 1;
+    return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
+  });
+  const idsToFetch = sortedForEnrichment.slice(0, MAX_DETAIL_FETCHES).map((r) => r.orderId);
+  const reconMap = new Map(reconRows.map((r) => [r.orderId, r]));
+  const detailMap = new Map();
+
+  for (let i = 0; i < idsToFetch.length; i += 6) {
+    const chunk = idsToFetch.slice(i, i + 6);
     const results = await Promise.all(chunk.map((id) => fetchCashfreeOrder(id, env)));
     for (const o of results) {
-      if (o) rawOrders.push(o);
+      if (o && o.order_id) detailMap.set(String(o.order_id), o);
     }
   }
 
-  const orders = rawOrders.map((order) => {
-    const tags = order.order_tags || {};
-    const productIds = String(tags.effective_products || tags.products || '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const products = productIds.map((id) => formatProductId(id, productMap));
-    const hasFbc = Boolean(tags.capi_fbc || tags.capi_fbc2);
-    const { device, app } = parseDeviceInfo(tags.capi_ua);
-    const source = hasFbc ? (app === 'Instagram In-App' ? 'Instagram Ad' : 'Meta Ad') : 'Direct / Other';
-    const status = String(order.order_status || 'UNKNOWN').toUpperCase();
+  const orders = reconRows.map((rec) => {
+    const order = detailMap.get(rec.orderId);
+    if (order) {
+      const tags = order.order_tags || {};
+      const productIds = String(tags.effective_products || tags.products || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const products = productIds.map((id) => formatProductId(id, productMap));
+      const hasFbc = Boolean(tags.capi_fbc || tags.capi_fbc2);
+      const { device, app } = parseDeviceInfo(tags.capi_ua);
+      const source = hasFbc
+        ? app === 'Instagram In-App'
+          ? 'Instagram Ad'
+          : 'Meta Ad'
+        : 'Direct / Other';
+      const status = String(order.order_status || rec.status || 'UNKNOWN').toUpperCase();
 
+      return {
+        orderId: order.order_id,
+        amount: Number(order.order_amount) || rec.amount || 0,
+        status,
+        isPaid: status === 'PAID',
+        createdAt: order.created_at || rec.createdAt || null,
+        dateIST: toISTDate(order.created_at || rec.createdAt),
+        products,
+        orderBump: String(tags.order_bump || '').toLowerCase() === 'yes',
+        campaignTag: tags.utm_c ? String(tags.utm_c) : null,
+        device,
+        app,
+        source,
+        hasAdClick: hasFbc,
+      };
+    }
+
+    // Fallback using recon summary when over the per-invocation detail budget
+    const fallbackStatus = rec.isPaid ? 'PAID' : rec.status || 'UNKNOWN';
     return {
-      orderId: order.order_id,
-      amount: Number(order.order_amount) || 0,
-      status,
-      isPaid: status === 'PAID',
-      createdAt: order.created_at || null,
-      dateIST: toISTDate(order.created_at),
-      products,
-      orderBump: String(tags.order_bump || '').toLowerCase() === 'yes',
-      campaignTag: tags.utm_c ? String(tags.utm_c) : null,
-      device,
-      app,
-      source,
-      hasAdClick: hasFbc,
+      orderId: rec.orderId,
+      amount: Number(rec.amount) || 0,
+      status: fallbackStatus,
+      isPaid: rec.isPaid,
+      createdAt: rec.createdAt || null,
+      dateIST: toISTDate(rec.createdAt),
+      products: [],
+      orderBump: false,
+      campaignTag: null,
+      device: 'Unknown',
+      app: 'Unknown',
+      source: 'Direct / Other',
+      hasAdClick: false,
     };
   });
 
