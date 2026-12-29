@@ -233,8 +233,8 @@
 
     $('kpi-orders').textContent = fmtInt(k.paidOrders);
     $('kpi-aov').textContent = `Avg order value: ${k.paidOrders > 0 ? fmtMoney(k.aov) : '—'}`;
-    $('kpi-abandoned').textContent = fmtInt(k.abandonedOrders);
-    $('kpi-abandoned-val').textContent = `Potential value: ${fmtMoney(k.abandonedValue)}`;
+    $('kpi-reach').textContent = fmtInt(k.reach);
+    $('kpi-impressions').textContent = `Impressions: ${fmtInt(k.impressions)}`;
 
     // Reality Check Banner
     const rc = $('reality-check');

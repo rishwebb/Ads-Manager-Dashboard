@@ -142,7 +142,7 @@ async function fetchMetaBundle(from, to, env) {
     : `act_${env.META_AD_ACCOUNT_ID}`;
   const timeRange = JSON.stringify({ since: from, until: to });
 
-  const [campaignsRes, campaignInsightsRes, dailyInsightsRes] = await Promise.all([
+  const [campaignsRes, campaignInsightsRes, dailyInsightsRes, accountSummaryRes] = await Promise.all([
     metaFetch(
       `${accountId}/campaigns`,
       {
@@ -174,7 +174,21 @@ async function fetchMetaBundle(from, to, env) {
       },
       env
     ),
+    metaFetch(
+      `${accountId}/insights`,
+      {
+        level: 'account',
+        time_range: timeRange,
+        fields: 'reach,impressions',
+        limit: 1,
+      },
+      env
+    ),
   ]);
+
+  const summaryRow = (accountSummaryRes.data && accountSummaryRes.data[0]) || {};
+  const totalReach = Number(summaryRow.reach) || 0;
+  const totalImpressions = Number(summaryRow.impressions) || 0;
 
   const insightMap = new Map((campaignInsightsRes.data || []).map((r) => [r.campaign_id, r]));
   let totalSpend = 0;
@@ -231,7 +245,15 @@ async function fetchMetaBundle(from, to, env) {
     });
   }
 
-  return { campaigns, dailyMap, totalSpend, totalMetaPurchases, totalMetaRevenue };
+  return {
+    campaigns,
+    dailyMap,
+    totalSpend,
+    totalMetaPurchases,
+    totalMetaRevenue,
+    totalReach,
+    totalImpressions,
+  };
 }
 
 function getCashfreeBase(env) {
@@ -515,6 +537,8 @@ export async function onRequestGet({ request, env }) {
       aov: Number(aov.toFixed(2)),
       abandonedOrders: abandonedOrders.length,
       abandonedValue: Number(abandonedValue.toFixed(2)),
+      reach: meta ? meta.totalReach : 0,
+      impressions: meta ? meta.totalImpressions : 0,
       metaPurchases,
       metaRevenue: meta ? Number(meta.totalMetaRevenue.toFixed(2)) : 0,
       missedByMeta: paidOrders.length - metaPurchases,
