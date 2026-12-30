@@ -791,8 +791,8 @@ tbody tr:last-child td {
     grid-template-areas:
       'left right'
       'center center';
-    gap: 10px 8px;
-    padding: 10px 14px;
+    gap: 16px 8px;
+    padding: 12px 14px 14px;
   }
   .topbar-left {
     grid-area: left;
