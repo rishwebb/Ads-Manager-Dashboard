@@ -29,3 +29,6 @@ Thumbs.db
 # Local app builds
 Apk/
 *.apk
+
+# Local source brand assets (favicon.png is kept at root and tracked)
+assets/

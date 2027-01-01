@@ -6,6 +6,7 @@ const EXCLUDED_ORDER_IDS = new Set([
   'eroxde_1798135342950_1k5y1mp',
   'eroxde_1798144765570_xo52t4',
   'eroxde_1798741592108_xtilpd',
+  'eroxde_1798831481411_1pn9zga',
 ]);
 
 function json(data, status = 200) {
